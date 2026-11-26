@@ -15,11 +15,14 @@ import ScrollToTop from './Components/ScrollToTop';
 import StickyConsultButton from './Components/StickyConsultButton';
 import PageMetadata from './seo/PageMetadata';
 import NotFound from './Components/NotFound';
+import AcademyPage from './Components/AcademyPage';
+import DivisionsOverview from './Components/DivisionsOverview';
+import BehaviorSupportDivision from './Components/BehaviorSupportDivision';
 import './App.css'
 
 function DarkToggleGate(props) {
   const loc = useLocation();
-  if (loc.pathname.startsWith('/pathways')) return null;
+  if (loc.pathname.startsWith('/pathways') || ['/academy', '/divisions', '/divisions/behavior-support'].includes(loc.pathname)) return null;
   return <DarkModeToggle {...props} />;
 }
 
@@ -37,7 +40,7 @@ function ContactRedirect() {
 
 function PathwaysGate({ children }) {
   const loc = useLocation();
-  if (loc.pathname.startsWith('/pathways')) return null;
+  if (loc.pathname.startsWith('/pathways') || ['/academy', '/divisions', '/divisions/behavior-support'].includes(loc.pathname)) return null;
   return children;
 }
 
@@ -85,6 +88,9 @@ function App() {
           <Route path="/services/behavior-method" element={<ParentTrainingPage isDarkMode={isDarkMode} />} />
           <Route path="/services/direct-aba" element={<DirectAbaPage isDarkMode={isDarkMode} />} />
           <Route path="/services/consulting" element={<ConsultingPage isDarkMode={isDarkMode} />} />
+          <Route path="/divisions" element={<DivisionsOverview />} />
+          <Route path="/divisions/behavior-support" element={<BehaviorSupportDivision />} />
+          <Route path="/academy" element={<AcademyPage />} />
           <Route path="/privacy" element={<PrivacyPolicy isDarkMode={isDarkMode} />} />
           <Route path="/terms" element={<TermsOfService isDarkMode={isDarkMode} />} />
           <Route path="/sitemap" element={<Sitemap isDarkMode={isDarkMode} />} />

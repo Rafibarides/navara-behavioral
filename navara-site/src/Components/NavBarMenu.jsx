@@ -68,7 +68,7 @@ const NavBarMenu = ({ isDarkMode = false, forceSolidPill = false }) => {
         }
       } else {
         // Set active section based on current route for service pages
-        setActiveSection(location.pathname.startsWith('/services') || location.pathname === '/behavioral' ? 'services' : '');
+        setActiveSection(location.pathname.startsWith('/services') || location.pathname === '/behavioral' ? 'divisions' : '');
       }
     };
 
@@ -79,7 +79,7 @@ const NavBarMenu = ({ isDarkMode = false, forceSolidPill = false }) => {
     return () => window.removeEventListener('scroll', handleScroll);
   }, [location.pathname, forceSolidPill]);
 
-  const navItems = ['home', 'services', 'about', 'contact', 'exam prep'];
+  const navItems = ['home', 'divisions', 'about', 'contact'];
   const examPrepItems = [
     { name: 'Exam Prep Home', path: '/pathways' },
     { name: 'RBT Prep', path: '/pathways/rbt' },
@@ -89,9 +89,15 @@ const NavBarMenu = ({ isDarkMode = false, forceSolidPill = false }) => {
     { name: 'Plans & Pricing', path: '/pathways/plans' },
   ];
   const serviceItems = [
-    { name: 'Behavior Method', path: '/services/behavior-method' },
-    { name: 'Direct ABA', path: '/services/direct-aba' },
-    { name: 'Behavioral Consulting', path: '/services/consulting' }
+    { name: 'All Divisions', path: '/divisions' },
+    { name: 'Behavior Support', path: '/divisions/behavior-support' },
+    { name: 'Behavior Method', path: '/services/behavior-method', sub: true },
+    { name: 'Direct ABA', path: '/services/direct-aba', sub: true },
+    { name: 'Behavioral Consulting', path: '/services/consulting', sub: true },
+    { name: 'Pathways', path: '/pathways' },
+    { name: 'RBT Exam Prep', path: '/pathways/rbt', sub: true },
+    { name: 'BCBA Exam Prep', path: '/pathways/bcba', sub: true },
+    { name: 'Academy', path: '/academy' }
   ];
 
   const scrollToSection = (sectionId) => {
@@ -118,9 +124,11 @@ const NavBarMenu = ({ isDarkMode = false, forceSolidPill = false }) => {
   };
 
   const handleNavClick = (item) => {
-    if (item === 'services') {
-      setIsServicesOpen(!isServicesOpen);
+    if (item === 'divisions') {
+      navigate('/divisions');
+      setIsServicesOpen(false);
       setIsExamPrepOpen(false);
+      setIsMobileMenuOpen(false);
     } else if (item === 'exam prep') {
       setIsExamPrepOpen(!isExamPrepOpen);
       setIsServicesOpen(false);
@@ -209,16 +217,18 @@ const NavBarMenu = ({ isDarkMode = false, forceSolidPill = false }) => {
   };
 
 
-  const ddOpen = (item) => (item === 'services' ? isServicesOpen : item === 'exam prep' ? isExamPrepOpen : false);
+  const ddOpen = (item) => (item === 'divisions' ? isServicesOpen : item === 'exam prep' ? isExamPrepOpen : false);
   const ddItems = (item) => (item === 'exam prep' ? examPrepItems : serviceItems);
   const ddClick = (item, path) => (item === 'exam prep' ? handleExamPrepClick(path) : handleServiceClick(path));
   const ddActive = (item, path) => (item === 'exam prep' ? isExamPrepItemActive(path) : isServiceActive(path));
-  const ddEnter = (item) => (item === 'services' ? handleServicesMouseEnter : item === 'exam prep' ? handleExamPrepMouseEnter : undefined);
-  const ddLeave = (item) => (item === 'services' ? handleServicesMouseLeave : item === 'exam prep' ? handleExamPrepMouseLeave : undefined);
+  const ddEnter = (item) => (item === 'divisions' ? handleServicesMouseEnter : item === 'exam prep' ? handleExamPrepMouseEnter : undefined);
+  const ddLeave = (item) => (item === 'divisions' ? handleServicesMouseLeave : item === 'exam prep' ? handleExamPrepMouseLeave : undefined);
 
   const isItemActive = (item) => {
-    if (item === 'services') {
-      return activeSection === 'services'
+    if (item === 'divisions') {
+      return activeSection === 'divisions'
+        || ['/divisions','/academy'].includes(location.pathname) || location.pathname.startsWith('/divisions/')
+        || location.pathname.startsWith('/pathways')
         || location.pathname.startsWith('/services')
         || location.pathname === '/behavioral';
     }
@@ -296,8 +306,8 @@ const NavBarMenu = ({ isDarkMode = false, forceSolidPill = false }) => {
       )`;
     } else {
       return `linear-gradient(135deg, 
-        rgba(255, 255, 255, 0.95), 
-        rgba(255, 255, 255, 0.9)
+        #ffffff,
+        #ffffff
       )`;
     }
   };
@@ -384,7 +394,7 @@ const NavBarMenu = ({ isDarkMode = false, forceSolidPill = false }) => {
             `,
           }}>
             {navItems.map(item => (
-              <div key={item}>
+              <div key={item} style={{ position: 'relative' }}>
             <button
               onClick={() => handleNavClick(item)}
               style={{
@@ -415,6 +425,17 @@ const NavBarMenu = ({ isDarkMode = false, forceSolidPill = false }) => {
             >
               {item}
             </button>
+            {item === 'divisions' && (
+              <button
+                type="button"
+                aria-label="Show divisions menu"
+                aria-expanded={isServicesOpen}
+                onClick={() => setIsServicesOpen(!isServicesOpen)}
+                style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#1f3a5f', opacity: 0.85, fontSize: '0.8rem', lineHeight: 1, position: 'absolute', right: 0, top: 0, padding: '14px 18px' }}
+              >
+                <span style={{ display: 'inline-block', transform: isServicesOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}>&#9660;</span>
+              </button>
+            )}
             
             {ddOpen(item) && (
               <div style={{ marginLeft: '16px', marginTop: '8px' }}>
@@ -431,7 +452,7 @@ const NavBarMenu = ({ isDarkMode = false, forceSolidPill = false }) => {
                       width: '100%',
                       background: ddActive(item, service.path) ? colors.accent + '33' : 'none',
                       border: 'none',
-                      padding: '8px 12px',
+                      padding: service.sub ? '8px 12px 8px 28px' : '8px 12px',
                       minHeight: '44px',
                       fontSize: textSizes.sm.fontSize,
                       fontFamily: textSizes.sm.fontFamily,
@@ -501,7 +522,7 @@ const NavBarMenu = ({ isDarkMode = false, forceSolidPill = false }) => {
         {navItems.map(item => (
           <div 
             key={item} 
-            style={{ position: 'relative' }}
+            style={{ position: 'relative', display: 'flex', alignItems: 'center' }}
             onMouseEnter={ddEnter(item)}
             onMouseLeave={ddLeave(item)}
           >
@@ -518,6 +539,7 @@ const NavBarMenu = ({ isDarkMode = false, forceSolidPill = false }) => {
                   ? `1px solid ${colors.accent}66` 
                   : 'none',
                 padding: '12px 20px',
+                whiteSpace: 'nowrap',
                 fontSize: textSizes.base.fontSize,
                 fontFamily: textSizes.base.fontFamily,
                 color: getNavTextColor(isItemActive(item)),
@@ -556,6 +578,17 @@ const NavBarMenu = ({ isDarkMode = false, forceSolidPill = false }) => {
             >
               {item}
             </button>
+            {item === 'divisions' && (
+              <button
+                type="button"
+                aria-label="Show divisions menu"
+                aria-expanded={isServicesOpen}
+                onClick={() => setIsServicesOpen(!isServicesOpen)}
+                style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#1f3a5f', opacity: 0.85, fontSize: '0.8rem', lineHeight: 1, padding: '12px 10px 12px 0', marginLeft: '-14px' }}
+              >
+                <span style={{ display: 'inline-block', transform: isServicesOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}>&#9660;</span>
+              </button>
+            )}
 
             {ddOpen(item) && (
               <div
@@ -614,7 +647,8 @@ const NavBarMenu = ({ isDarkMode = false, forceSolidPill = false }) => {
                       border: ddActive(item, service.path) 
                         ? `1px solid ${colors.accent}66` 
                         : 'none',
-                      padding: '10px 16px',
+                      padding: service.sub ? '10px 16px 10px 34px' : '10px 16px',
+                      fontWeight: service.sub ? '400' : '500',
                       fontSize: textSizes.sm.fontSize,
                       fontFamily: textSizes.sm.fontFamily,
                       color: ddActive(item, service.path)

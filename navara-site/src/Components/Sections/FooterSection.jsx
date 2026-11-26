@@ -30,10 +30,11 @@ const FooterSection = ({ isDarkMode = false, isPathways = false }) => {
     divisions: [
       { name: 'Behavior Method', href: '/services/behavior-method', type: 'route' },
       { name: 'Direct ABA', href: '/services/direct-aba', type: 'route' },
-      { name: 'Behavioral Consulting', href: '/services/consulting', type: 'route' }
+      { name: 'Behavioral Consulting', href: '/services/consulting', type: 'route' },
+      { name: 'Pathways (RBT & BCBA Exam Prep)', href: '/pathways', type: 'route' },
+      { name: 'Academy', href: '/academy', type: 'route' }
     ],
     resources: [
-      { name: 'Exam Prep (RBT & BCBA)', href: '/pathways', type: 'route' },
       { name: 'Client Portal', href: '/client-portal', type: 'route' },
       { name: 'Privacy Policy', href: isPathways ? '/pathways/privacy' : '/privacy', type: 'route' },
       { name: 'Terms of Service', href: isPathways ? '/pathways/terms' : '/terms', type: 'route' },
@@ -256,7 +257,7 @@ const FooterSection = ({ isDarkMode = false, isPathways = false }) => {
               marginBottom: '24px',
               color: 'white',
             }}>
-              Services
+              Divisions
             </h4>
             <div style={{
               display: 'flex',

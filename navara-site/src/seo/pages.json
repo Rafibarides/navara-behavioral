@@ -34,6 +34,21 @@
     ]
   },
   {
+    "path": "/divisions",
+    "title": "Divisions | Navara Behavioral Group",
+    "description": "Navara's divisions: Behavior Support, Pathways exam prep for RBTs and BCBAs, and Academy continuing education."
+  },
+  {
+    "path": "/divisions/behavior-support",
+    "title": "Behavior Support | Navara Behavioral Group",
+    "description": "Navara Behavior Support: the Behavior Method parent-training program, private Direct ABA and Behavioral Consulting."
+  },
+  {
+    "path": "/academy",
+    "title": "Navara Academy | Continuing Education for RBTs and BCBAs",
+    "description": "Practical, clinically grounded professional development for RBTs, BCBAs and agencies. Join the Navara Academy founding waitlist."
+  },
+  {
     "path": "/careers",
     "title": "Careers | Navara Behavioral Group",
     "description": "Learn about career opportunities at Navara Behavioral Group and submit your interest to the team."
