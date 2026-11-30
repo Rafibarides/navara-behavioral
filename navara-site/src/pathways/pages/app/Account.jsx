@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { trackErrorMessage, isTrackRefusal, TRACK_CHANGE_REFUSAL } from '../../lib/trackChange';
+import { describeBilling } from '../../lib/billingStatus';
 import AppNav from '../../components/AppNav';
 import { useRequireUser } from '../../components/useRequireUser';
 import { DEMO, CFG } from '../../config';
 import { setPassword } from '../../lib/auth';
-import { startPortal } from '../../lib/billing';
+import { startPortal, billingStatus } from '../../lib/billing';
 
 export default function Account() {
   const user = useRequireUser();
@@ -14,7 +16,11 @@ export default function Account() {
   const [err, setErr] = useState('');
   const [billErr, setBillErr] = useState('');
   const [billBusy, setBillBusy] = useState(false);
+  const [billing, setBilling] = useState(null); // member_billing_status() row, or null if unreadable
+  useEffect(() => { let live = true; billingStatus().then((b) => { if (live) setBilling(b); }); return () => { live = false; }; }, []);
   if (!user) return null;
+  const desc = describeBilling(billing, user.plan);
+  const trackLocked = billing?.track_change_allowed === false; // server (learner_set_track) stays the authority
   const profileName = user.name && user.name.toLowerCase() !== (user.email || '').split('@')[0].toLowerCase() ? user.name : '';
   const curName = name === null ? profileName : name;
   const curTrack = track === null ? (user.track || 'rbt') : track;
@@ -25,15 +31,21 @@ export default function Account() {
       if (!user.demo) {
         const { getClient } = await import('../../lib/db');
         const sb = await getClient();
+        // Track first, and only if it changed: a refused track change leaves NOTHING saved,
+        // so the message can say exactly that (no half-saved form behind a vague error).
+        if (curTrack !== (user.track || 'rbt')) {
+          const { error: trackError } = await sb.rpc('learner_set_track', { p_track: curTrack });
+          if (trackError) throw trackError;
+        }
         const { error } = await sb.from('profiles').update({ full_name: curName.trim() || null }).eq('id', user.id);
-        if (error) throw error;
-        const { error: trackError } = await sb.rpc('learner_set_track', { p_track: curTrack });
-        if (trackError) throw trackError;
         if (error) throw error;
       }
       setSaved(true);
       setTimeout(() => window.location.reload(), 700);
-    } catch { setErr('Could not save. Try again.'); }
+    } catch (e) {
+      if (isTrackRefusal(e)) { setTrack(null); setErr(TRACK_CHANGE_REFUSAL + ' Nothing was changed.'); }
+      else setErr(trackErrorMessage(e, 'Could not save. Try again.'));
+    }
   };
   const plan = user.plan === 'guided' ? 'Guided' : user.plan === 'self-study' ? 'Self-Study' : 'Sample';
   return (<>
@@ -46,9 +58,10 @@ export default function Account() {
           <h3>Subscription</h3>
           <div className="score-row"><span>Plan</span><span className="pill pill-teal">{plan}{user.demo || DEMO ? ' (demo)' : ''}</span></div>
           <div className="score-row"><span>Track</span><span className="pill pill-sage">{user.track === 'bcba' ? 'BCBA' : 'RBT'}</span></div>
-          <div className="score-row"><span>Status</span><span className="pill pill-teal">Active</span></div>
-          {!CFG.previewOnly && user.plan !== 'sample' && !user.demo && !DEMO
-            ? <button className="btn btn-navy" style={{ marginTop: 18, justifyContent: 'center' }} disabled={billBusy} onClick={async () => { setBillErr(''); setBillBusy(true); try { await startPortal(); } catch { setBillErr('We could not open billing just now. Please try again in a moment, or email support through the Contact page.'); setBillBusy(false); } }}>{billBusy ? 'Opening billing...' : 'Manage billing (card, plan, cancellation)'}</button>
+          <div className="score-row"><span>Status</span><span className={desc.tone === 'warn' ? 'pill' : 'pill pill-teal'} style={desc.tone === 'warn' ? { background: '#fdecea', color: '#9b2c2c' } : undefined} data-billing-status={billing?.status || 'unknown'}>{desc.label}</span></div>
+          {desc.detail && <p role={desc.tone === 'warn' ? 'alert' : undefined} style={{ fontSize: 13.5, color: desc.tone === 'warn' ? '#9b2c2c' : 'var(--ink-2)', fontWeight: 600, marginTop: 12 }}>{desc.detail}</p>}
+          {!CFG.previewOnly && !user.demo && !DEMO && (desc.canManage || user.plan !== 'sample')
+            ? <button className="btn btn-navy" style={{ marginTop: 18, justifyContent: 'center' }} disabled={billBusy} onClick={async () => { setBillErr(''); setBillBusy(true); try { await startPortal(); } catch { setBillErr('We could not open billing just now. Please try again in a moment, or email support through the Contact page.'); setBillBusy(false); } }}>{billBusy ? 'Opening billing...' : desc.manageLabel}</button>
             : <p style={{ fontSize: 13, color: 'var(--ink-2)', fontWeight: 600, marginTop: 18 }}>Choose a Self-Study plan to start practicing.</p>}
           {billErr && <p role="alert" style={{ fontSize: 13.5, color: '#9b2c2c', fontWeight: 700, marginTop: 12 }}>{billErr}</p>}
         </div>
@@ -60,10 +73,11 @@ export default function Account() {
           </div>
           <div className="field" style={{ marginBottom: 6 }}>
             <label htmlFor="acct-track">Exam track</label>
-            <select id="acct-track" value={curTrack} onChange={(e) => setTrack(e.target.value)}>
+            <select id="acct-track" value={curTrack} disabled={trackLocked} onChange={(e) => setTrack(e.target.value)}>
               <option value="rbt">RBT exam</option>
               <option value="bcba">BCBA exam</option>
             </select>
+            {trackLocked && <p style={{ fontSize: 13, color: 'var(--ink-2)', fontWeight: 600, marginTop: 8 }}>{TRACK_CHANGE_REFUSAL}</p>}
           </div>
           <div className="score-row" style={{ marginTop: 10 }}><span>Email</span><span style={{ fontWeight: 700 }}>{user.email}</span></div>
           {dirty && <button className="btn btn-primary" style={{ marginTop: 16, justifyContent: 'center' }} onClick={save}>Save changes</button>}
