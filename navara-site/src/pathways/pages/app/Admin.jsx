@@ -3,6 +3,11 @@ import { useRequireUser } from '../../components/useRequireUser';
 import AppNav from '../../components/AppNav';
 import { getClient } from '../../lib/db';
 import { CFG } from '../../config';
+import AdminMemberConsole from '../../components/AdminMemberConsole';
+import AdminOffers from '../../components/AdminOffers';
+import AdminAuditRecent from '../../components/AdminAuditRecent';
+import ConsoleEnvBanner from '../../components/ConsoleEnvBanner';
+import { consoleContext } from '../../lib/adminApi';
 
 const card = { background: '#fff', borderRadius: 16, padding: '20px 22px', boxShadow: 'var(--shadow-md)', marginBottom: 18 };
 const num = { fontSize: 30, fontWeight: 800, color: 'var(--navy)' };
@@ -21,10 +26,14 @@ export default function Admin() {
   const [queue, setQueue] = useState(null);
   const [queueTotal, setQueueTotal] = useState(null);
   const [stripe, setStripe] = useState(null);
+  const [stripeErr, setStripeErr] = useState(null);
+  const money = (v) => (v == null ? '—' : '$' + v.toLocaleString());
   const [err, setErr] = useState(null);
+  const [ctx, setCtx] = useState(null); // role, permissions, environment - from the server
 
   useEffect(() => {
     if (!user || user.role !== 'admin') return;
+    consoleContext().then(setCtx).catch((e) => setErr('Console: ' + e.message));
     (async () => {
       try {
         const sb = await getClient();
@@ -38,15 +47,18 @@ export default function Admin() {
         ]);
         if (o.error) throw o.error; if (m.error) throw m.error; if (q.error) throw q.error; if (c.error) throw c.error; if (a.error) throw a.error; if (rq.error) throw rq.error; rq.countExact = rq.count;
         setOv(o.data); setMembers(m.data); setQstats(q.data); setCoverage(c.data); setAreas(a.data); setQueue(rq.data); setQueueTotal(rq.count);
-        const { data: { session } } = await sb.auth.getSession();
-        const res = await fetch(CFG.supabaseUrl + '/functions/v1/admin-stripe-stats', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', apikey: CFG.supabaseAnonKey, Authorization: 'Bearer ' + session.access_token },
-          body: '{}',
-        });
-        const sd = await res.json();
-        if (sd.error) throw new Error(sd.error);
-        setStripe(sd);
+        // Revenue tiles load separately: if admin-stripe-stats is missing or a Stripe permission is
+        // absent, only these tiles say so - the rest of the page still works.
+        try {
+          const { data: { session } } = await sb.auth.getSession();
+          const res = await fetch(CFG.supabaseUrl + '/functions/v1/admin-stripe-stats', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', apikey: CFG.supabaseAnonKey, Authorization: 'Bearer ' + session.access_token },
+            body: '{}',
+          });
+          const sd = await res.json().catch(() => ({ error: 'stats_unavailable_' + res.status }));
+          if (!res.ok || sd.error) setStripeErr(sd.error || 'stats_unavailable_' + res.status); else setStripe(sd);
+        } catch (e) { setStripeErr('stats_unavailable'); }
       } catch (e) { setErr(String(e.message || e)); }
     })();
   }, [user]);
@@ -58,20 +70,25 @@ export default function Admin() {
   }
 
   return (<><AppNav active="admin" role={user.role} />
-    <section className="section" style={{ paddingTop: 60, minHeight: '100vh' }}>
+    <section className="section admin-console" style={{ paddingTop: 60, minHeight: '100vh' }}>
       <div className="wrap" style={{ maxWidth: 980 }}>
         <span className="eyebrow" style={{ color: 'var(--teal-3)' }}>Owner console</span>
         <h2 style={{ marginBottom: 22 }}>Pathways admin.</h2>
+        <ConsoleEnvBanner ctx={ctx} />
         {err && <div style={{ ...card, color: '#b3261e' }}>Load error: {err}</div>}
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 14, marginBottom: 18 }}>
-          <div style={card}><div style={num}>{stripe ? '$' + (stripe.revenue_90d_usd ?? 0).toLocaleString() : '…'}</div><div style={lbl}>Revenue, 90 days</div></div>
-          <div style={card}><div style={num}>{stripe ? stripe.active_subscriptions : '…'}</div><div style={lbl}>Active subscriptions</div></div>
+          <div style={card}><div style={num}>{stripe ? money(stripe.revenue_90d_usd) : stripeErr ? '—' : '…'}</div><div style={lbl}>Revenue, 90 days</div></div>
+          <div style={card}><div style={num}>{stripe ? (stripe.active_subscriptions ?? '—') : stripeErr ? '—' : '…'}</div><div style={lbl}>Active subscriptions</div></div>
           <div style={card}><div style={num}>{ov ? ov.members_total : '…'}</div><div style={lbl}>Members</div></div>
           <div style={card}><div style={num}>{ov ? ov.signups_7d : '…'}</div><div style={lbl}>Signups, 7 days</div></div>
           <div style={card}><div style={num}>{ov ? ov.attempts_7d : '…'}</div><div style={lbl}>Answers, 7 days</div></div>
           <div style={card}><div style={num}>{ov ? ov.correct_rate_30d + '%' : '…'}</div><div style={lbl}>Correct rate, 30d</div></div>
         </div>
+
+        <AdminMemberConsole ctx={ctx} />
+        <AdminOffers ctx={ctx} />
+        <AdminAuditRecent ctx={ctx} />
 
         <div style={card}>
           <h3 style={h3s}>Members</h3>
@@ -91,18 +108,21 @@ export default function Admin() {
 
         <div style={card}>
           <h3 style={h3s}>Subscriptions by price</h3>
-          {stripe && Object.keys(stripe.subscriptions_by_price || {}).length === 0 && <p style={{ fontSize: 13, color: 'var(--ink-2)' }}>No active subscriptions yet.</p>}
+          {stripeErr && <p data-testid="stats-error" style={{ fontSize: 13, color: '#b3261e' }}>Revenue figures unavailable ({stripeErr}).</p>}
+          {stripe && Object.keys(stripe.errors || {}).length > 0 && <p data-testid="stats-error" style={{ fontSize: 13, color: '#b3261e' }}>Some figures unavailable: {Object.entries(stripe.errors).map(([k, v]) => `${k} (${v.error}${v.needs ? ', needs ' + v.needs : ''})`).join('; ')}.</p>}
+          {stripe && Object.keys(stripe.truncated || {}).length > 0 && <p style={{ fontSize: 12, color: 'var(--ink-2)' }}>Counts capped at 1,000: {Object.keys(stripe.truncated).join(', ')}.</p>}
+          {stripe && stripe.subscriptions_by_price && Object.keys(stripe.subscriptions_by_price).length === 0 && <p style={{ fontSize: 13, color: 'var(--ink-2)' }}>No active subscriptions yet.</p>}
           {stripe && Object.entries(stripe.subscriptions_by_price || {}).map(([k, v]) => (
             <p key={k} style={{ fontSize: 14, margin: '4px 0' }}><b>{k}</b> - {v.count} active @ ${v.amount}/mo</p>
           ))}
-          {stripe && <p style={{ fontSize: 12, color: 'var(--ink-2)', marginTop: 10 }}>Balance available: ${stripe.available_usd ?? 0} (pending ${stripe.pending_usd ?? 0}) · {stripe.charges_90d} paid charges in 90d</p>}
+          {stripe && <p style={{ fontSize: 12, color: 'var(--ink-2)', marginTop: 10 }}>Balance available: {money(stripe.available_usd)} (pending {money(stripe.pending_usd)}) · {stripe.charges_90d ?? "—"} paid charges in 90d</p>}
         </div>
 
         <div style={card}>
           <h3 style={h3s}>Recent charges</h3>
           <div style={{ overflowX: 'auto' }}><table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead><tr><th style={th}>Amount</th><th style={th}>Status</th><th style={th}>Name</th><th style={th}>When</th></tr></thead>
-            <tbody>{(stripe ? stripe.recent_charges : []).map((c, i) => (
+            <tbody>{((stripe && stripe.recent_charges) || []).map((c, i) => (
               <tr key={i}><td style={td}>${c.amount_usd}</td><td style={td}>{c.status}</td><td style={td}>{c.name || '-'}</td><td style={td}>{new Date(c.created * 1000).toLocaleString()}</td></tr>
             ))}</tbody>
           </table></div>

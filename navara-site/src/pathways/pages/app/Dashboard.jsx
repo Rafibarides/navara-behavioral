@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { trackErrorMessage } from '../../lib/trackChange';
 import AppNav from '../../components/AppNav';
 import { usePathwaysEffects } from '../../components/Chrome';
 import { useRequireUser } from '../../components/useRequireUser';
@@ -62,7 +63,7 @@ export default function Dashboard() {
                     const sb = await getClient();
                     const { error } = await sb.rpc('learner_set_track', { p_track: t });
                     if (error) throw error;
-                  } catch { window.alert('Could not select your track. Please try again or contact support.'); return; }
+                  } catch (e) { window.alert(trackErrorMessage(e, 'Could not select your track. Please try again or contact support.')); return; }
                   window.location.reload();
                 }}>{t === 'rbt' ? 'RBT exam' : 'BCBA exam'}</button>
               ))}

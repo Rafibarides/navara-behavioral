@@ -454,3 +454,9 @@ button:disabled{cursor:not-allowed}
 .clean-method-note{border-left:3px solid #7a9f92;padding:4px 22px;margin:0 0 30px;max-width:700px}.clean-method-note p{font-size:15px;line-height:1.7;margin:8px 0}.clean-focus-options{max-width:780px;margin:24px auto 0;padding:0 20px}.clean-focus-options>summary{cursor:pointer;font-size:13px;color:#3d626a;min-height:44px;align-content:center}.clean-focus-options[open]{border:1px solid #dce5e2;border-radius:14px;padding:10px 20px}.clean-method-line{color:#526670;font-size:15px}.learning-thread{background:#f7f9f8;min-height:70vh}.thread-footer[open]{display:block}.thread-footer[open]>*{margin:10px 14px 10px 0!important}.thread-footer summary{font-size:13px}.learning-thread .thread-actions a{font-size:14px}
 /* Lesson option buttons must LOOK disabled while an answer is being saved: no silent window where a clickable-looking button is actually inert. */
 .learning-thread .btn:disabled{opacity:.55;cursor:not-allowed}
+
+/* Owner console sits on light cards: the site-wide .btn-ghost is white-on-transparent (made for
+   dark hero sections) and was invisible there - e.g. the "Send password-reset email" buttons. */
+.admin-console .btn-ghost{color:var(--navy,#20354a);background:#fff;border:1px solid rgba(15,31,51,.28);backdrop-filter:none}
+.admin-console .btn-ghost:hover{background:rgba(15,31,51,.06)}
+.admin-console .btn-ghost:disabled{opacity:.45;cursor:not-allowed}

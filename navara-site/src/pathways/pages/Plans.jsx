@@ -1,8 +1,9 @@
 import StandaloneSessions from '../components/StandaloneSessions';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Nav, Footer, usePathwaysEffects } from '../components/Chrome';
-import { startCheckout } from '../lib/billing';
+import { startCheckout, startPortal, currentPlan, billingStatus } from '../lib/billing';
+import { describeBilling, PAYMENT_ISSUE, LIVE } from '../lib/billingStatus';
 import { GUIDED_PRODUCTION } from '../lib/guidedBooking';
 import { joinWaitlist } from '../lib/db';
 import { CHECKOUT_TEST_MODE, CFG } from '../config';
@@ -17,27 +18,65 @@ const LINKS = (<>
 const priceNote = { fontSize: 14, fontWeight: 600, color: 'var(--ink-2)' };
 const priceNoteFeatured = { fontSize: 14, fontWeight: 600, color: 'rgba(255,255,255,.7)' };
 
-function PlanCards({ track, selfPrice, guidedPrice, bankLine, guidedLine, join, joinErr, preview }) {
+const PLAN_NAME = { 'self-study': 'Self-Study', guided: 'Guided' };
+const TRACK_NAME = { rbt: 'RBT', bcba: 'BCBA' };
+
+// Signed-in member with an active plan on THIS track: show it and a manage path
+// instead of a fresh Join checkout (the server guard enforces the same thing).
+// The live Customer Portal allows billing details + cancellation only (no plan switching),
+// so nothing here promises a self-serve switch.
+const PLAN_CHANGE_MAILTO = 'mailto:info@navarabehavioralgroup.com?subject=Pathways%20plan%20change';
+// One paid subscription per member (all tracks): with a current plan, its own card manages it
+// and every other card offers the email path instead of a second checkout.
+function PlanButton({ track, plan, current, join, manage, className, disabled, label }) {
+  if (current) {
+    if (current.track === track && current.plan === plan) {
+      const issue = PAYMENT_ISSUE.has(current.status);
+      return <button className={className} disabled={disabled} style={{ justifyContent: 'center' }} onClick={manage}>{issue ? 'Update payment method' : 'Your plan - manage or cancel'}</button>;
+    }
+    return <a className={className} href={PLAN_CHANGE_MAILTO} style={{ justifyContent: 'center' }}>Email us to change plans</a>;
+  }
+  return <button className={className} disabled={disabled} style={{ justifyContent: 'center' }} onClick={() => join(track, plan)}>{label}</button>;
+}
+
+function PlanCards({ track, selfPrice, guidedPrice, bankLine, guidedLine, join, joinErr, preview, current, manage, manageNote }) {
   return (<>
+    {current && PAYMENT_ISSUE.has(current.status) && (
+      <div role="alert" style={{ textAlign: 'center', marginBottom: 22, fontSize: 14.5, fontWeight: 700, color: '#9b2c2c' }}>
+        <p>{describeBilling({ status: current.status, track: current.track, plan: current.plan }, 'sample').detail}</p>
+        <button className="btn btn-primary btn-sm" style={{ marginTop: 10 }} onClick={manage}>Update payment method</button>
+      </div>
+    )}
+    {current && !PAYMENT_ISSUE.has(current.status) && (
+      <p style={{ textAlign: 'center', marginBottom: 22, fontSize: 14.5, fontWeight: 700, color: 'var(--navy)' }}>
+        You're on {TRACK_NAME[current.track]} {PLAN_NAME[current.plan]}.{' '}
+        <a href="#manage" onClick={(e) => { e.preventDefault(); manage(); }} style={{ fontWeight: 700, color: 'var(--teal-3)' }}>Manage billing or cancel &rarr;</a>
+      </p>
+    )}
     <div className="plans">
       <div className="plan rv">
         <h3>Self-Study</h3>
         <div className="p-price">{selfPrice}<span style={priceNote}> /month</span></div>
         <ul><li>{bankLine}</li><li>Untimed practice with answer explanations</li><li>Explanations for every answer</li><li>Progress tracking by topic</li></ul>
-        <button className="btn btn-navy" style={{ justifyContent: 'center' }} onClick={() => join(track, 'self-study')}>{CHECKOUT_TEST_MODE ? 'Join the early-access list' : 'Join Self-Study'}</button>
+        <PlanButton track={track} plan="self-study" current={current} join={join} manage={manage} className="btn btn-navy" label={CHECKOUT_TEST_MODE ? 'Join the early-access list' : 'Join Self-Study'} />
       </div>
       {(!CFG.limitedLaunch || GUIDED_PRODUCTION) && <div className="plan featured rv rv-d1">
         <span className="most">Most complete</span>
         <h3>Guided</h3>
         <div className="p-price">{guidedPrice}<span style={priceNoteFeatured}> /month</span></div>
         {CFG.previewOnly ? <p>Guided sessions and booking are not available at launch.</p> : <ul><li>Everything in Self-Study</li><li>{guidedLine}</li><li>Session booking inside your account</li><li>Bring a study question and your reasoning; leave with a next-practice focus</li></ul>}
-        <button className="btn btn-primary" disabled={CFG.previewOnly} style={{ justifyContent: 'center' }} onClick={() => join(track, 'guided')}>{CHECKOUT_TEST_MODE ? 'Join the early-access list' : 'Join Guided'}</button>
+        <PlanButton track={track} plan="guided" current={current} join={join} manage={manage} className="btn btn-primary" disabled={CFG.previewOnly} label={CHECKOUT_TEST_MODE ? 'Join the early-access list' : 'Join Guided'} />
       </div>}
     </div>
     <div style={{ textAlign: 'center', marginTop: 26 }}>
       <a className="btn" href="/pathways/sample-quiz" style={{ justifyContent: 'center', minWidth: 260, background: 'transparent', color: 'var(--navy)', border: '1.5px solid var(--navy)' }}>Try ten questions free</a>
     </div>
     <p style={{ textAlign: 'center', marginTop: 30, fontSize: 13.5, fontWeight: 600, color: 'var(--ink-2)' }}>Sitting for the {track === 'rbt' ? 'BCBA' : 'RBT'} exam? <a href={track === 'rbt' ? '/pathways/plans/bcba' : '/pathways/plans/rbt'} style={{ fontWeight: 700, color: 'var(--teal-3)' }}>See {track === 'rbt' ? 'BCBA' : 'RBT'} plans instead &rarr;</a></p>
+    {manageNote && <div role="status" style={{ textAlign: 'center', marginTop: 16, fontSize: 14, color: manageNote.issue ? '#9b2c2c' : 'var(--navy)', fontWeight: 700 }}>
+      <p>{manageNote.text}{!manageNote.issue && <> Plan changes aren't self-serve yet - <a href={PLAN_CHANGE_MAILTO} style={{ fontWeight: 700, color: 'var(--teal-3)' }}>email us</a> and we'll switch you.</>}</p>
+      {/* Opens a FRESH portal session on click (portal links expire), never the earlier URL. */}
+      <button className="btn btn-primary btn-sm" style={{ marginTop: 10 }} onClick={manage}>{manageNote.issue ? 'Update payment method' : 'Manage billing or cancel'}</button>
+    </div>}
     {joinErr && <p style={{ textAlign: 'center', marginTop: 16, fontSize: 14, color: '#b3452e', fontWeight: 700 }}>{joinErr}</p>}
     <p style={{ textAlign: 'center', marginTop: 14, fontSize: 13.5, color: 'var(--ink-2)', fontWeight: 600 }}>Cancel anytime from your account - no refund for the current month.</p>
     {preview && <p style={{ textAlign: 'center', marginTop: 10, fontSize: 13, color: 'var(--ink-2)', fontWeight: 600 }}>Free sample questions on every track &middot; Secure checkout by Stripe &middot; Nothing charged until you subscribe</p>}
@@ -70,11 +109,38 @@ export default function Plans({ track: trackProp = null }) {
   const [err, setErr] = useState('');
   const [joinErr, setJoinErr] = useState('');
   const preview = usePreview();
-  const join = async (t, plan) => {
+  const [current, setCurrent] = useState(null); // { plan, track, status } for a signed-in member with a live/blocked plan
+  const [manageNote, setManageNote] = useState(null); // { text, issue } when the server routes Join to manage
+  useEffect(() => {
+    let live = true;
+    // Billing status first (it knows past_due/unpaid, which the profile shows as sample);
+    // fall back to the profile plan for complimentary/granted access.
+    Promise.all([billingStatus(), currentPlan()]).then(([b, c]) => {
+      if (!live) return;
+      if (b && (LIVE.has(b.status) || PAYMENT_ISSUE.has(b.status)) && b.track && b.plan) setCurrent({ track: b.track, plan: b.plan, status: b.status });
+      else setCurrent(c);
+    });
+    return () => { live = false; };
+  }, []);
+  const manage = async () => {
     setJoinErr('');
+    try { await startPortal(); }
+    catch { setJoinErr('We could not open billing just now. Please try again in a moment, or email info@navarabehavioralgroup.com.'); }
+  };
+  const join = async (t, plan) => {
+    setJoinErr(''); setManageNote(null);
     try {
       const res = await startCheckout(t, plan);
       if (res && res.testMode) { setModal({ track: t, plan }); setSent(false); setEmail(''); setErr(''); }
+      if (res && res.manage) {
+        const c = res.current || {};
+        const issue = PAYMENT_ISSUE.has(c.status);
+        if (c.track && c.plan) setCurrent({ track: c.track, plan: c.plan, status: c.status });
+        const what = c.track && c.plan ? `${TRACK_NAME[c.track]} ${PLAN_NAME[c.plan]}` : '';
+        setManageNote(issue
+          ? { issue: true, text: `Nothing new was charged. Your ${what ? what + ' ' : ''}subscription has a payment issue, so paid access is paused. Update your payment method to restore it.` }
+          : { issue: false, text: `You already have ${what ? 'an active ' + what + ' plan' : 'an active plan'}, so nothing new was charged.` });
+      }
     } catch {
       setJoinErr('Checkout did not start. Check your connection and try again - if it keeps failing, email info@navarabehavioralgroup.com and we will get you enrolled.');
     }
@@ -128,7 +194,8 @@ export default function Plans({ track: trackProp = null }) {
             <span className="eyebrow rv in">{t.eyebrow}</span>
             <h2 data-rise style={{ marginBottom: 34 }}>{t.heading}</h2>
             <PlanCards track={track} selfPrice={t.selfPrice} guidedPrice={t.guidedPrice}
-              bankLine={t.bankLine} guidedLine={t.guidedLine} join={join} joinErr={joinErr} preview={preview} />
+              bankLine={t.bankLine} guidedLine={t.guidedLine} join={join} joinErr={joinErr} preview={preview}
+              current={current} manage={manage} manageNote={manageNote} />
           </div>
         </section>
       )}
