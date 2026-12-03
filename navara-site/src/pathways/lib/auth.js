@@ -116,11 +116,23 @@ export async function getSessionUser() {
   };
 }
 
+// Log out of THIS browser only. (Supabase's default is "global", which also ended the member's
+// sessions on every other device and left those browsers holding a dead session.)
 export async function signOut() {
   localStorage.removeItem(KEY);
   if (DEMO) return;
   const { getClient } = await import('./db');
   const sb = await getClient();
-  const { error } = await sb.auth.signOut();
+  const { error } = await sb.auth.signOut({ scope: 'local' });
+  if (error) throw error;
+}
+
+// Account page: end every session for this account, on all devices, including this one.
+export async function signOutEverywhere() {
+  localStorage.removeItem(KEY);
+  if (DEMO) return;
+  const { getClient } = await import('./db');
+  const sb = await getClient();
+  const { error } = await sb.auth.signOut({ scope: 'global' });
   if (error) throw error;
 }
