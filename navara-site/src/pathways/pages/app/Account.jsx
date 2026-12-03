@@ -4,12 +4,13 @@ import { describeBilling } from '../../lib/billingStatus';
 import AppNav from '../../components/AppNav';
 import { useRequireUser } from '../../components/useRequireUser';
 import { DEMO, CFG } from '../../config';
-import { setPassword } from '../../lib/auth';
+import { setPassword, signOutEverywhere } from '../../lib/auth';
 import { startPortal, billingStatus } from '../../lib/billing';
 
 export default function Account() {
   const user = useRequireUser();
   const [pw, setPw] = useState(''), [pwMsg, setPwMsg] = useState(''), [pwBusy, setPwBusy] = useState(false);
+  const [allBusy, setAllBusy] = useState(false), [allMsg, setAllMsg] = useState('');
   const [name, setName] = useState(null);
   const [track, setTrack] = useState(null);
   const [saved, setSaved] = useState(false);
@@ -91,6 +92,11 @@ export default function Account() {
             <button className="btn btn-navy" type="submit" disabled={pw.length<6 || pwBusy} style={{ marginTop: 16 }}>{pwBusy ? 'Updating...' : 'Update password'}</button><p role="status">{pwMsg}</p>
           </form>
         </div>
+        {!DEMO && <div className="panel" style={{ marginTop: 22 }}>
+          <h3>Sign out of all devices</h3><p>Ends your sign-in on every phone, tablet and computer, including this one. Use it if you signed in somewhere you no longer use. Log out in the menu only signs out this browser.</p>
+          <button className="btn btn-navy" type="button" disabled={allBusy} style={{ marginTop: 12 }} onClick={async () => { if (allBusy || !window.confirm('Sign out on every device, including this one?')) return; setAllBusy(true); setAllMsg(''); try { await signOutEverywhere(); window.location.replace('/pathways/login?mode=signin&signedout=all'); } catch { setAllMsg('Could not sign out everywhere. Check your connection and try again.'); setAllBusy(false); } }}>{allBusy ? 'Signing out...' : 'Sign out of all devices'}</button><p role="status">{allMsg}</p>
+        </div>}
+
         <div className="panel" style={{ marginTop: 22 }}>
           <h3>Support</h3>
           <p style={{ fontSize: 14, color: 'var(--ink-2)', fontWeight: 600, margin: 0 }}>Questions about your account, billing, or practice? Email <a href="mailto:info@navarabehavioralgroup.com" style={{ color: 'var(--teal-3)', fontWeight: 700 }}>info@navarabehavioralgroup.com</a> - a human on the team replies.</p>
