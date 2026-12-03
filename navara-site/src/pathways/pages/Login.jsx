@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Nav, Footer } from '../components/Chrome';
 import { signIn, signInWithPassword, setPassword, sendPasswordReset } from '../lib/auth';
 import { DEMO } from '../config';
+import { SESSION_ENDED_MESSAGE, safeNext } from '../lib/session';
 
 const LINKS = (<>
   <a href="/pathways/rbt">RBT Prep</a><a href="/pathways/bcba">BCBA Prep</a><a href="/pathways/sample-quiz">Sample Quizzes</a><a href="/pathways/plans">Plans</a>
@@ -9,6 +10,9 @@ const LINKS = (<>
 </>);
 
 export default function Login() {
+  const qs = new URLSearchParams(window.location.search);
+  const sessionEnded = qs.get('reason') === 'session_ended';
+  const next = safeNext(qs.get('next'));
   const resetting = new URLSearchParams(window.location.search).get('reset') === '1';
   const expired = typeof window !== 'undefined' && (new URLSearchParams(window.location.search).get('expired') === '1' || /otp_expired|access_denied/.test(window.location.hash));
   const [mode, setMode] = useState(resetting ? 'reset' : (expired || new URLSearchParams(window.location.search).get('mode') === 'signin') ? 'signin' : 'create'); // 'create' | 'signin' | 'reset'
@@ -23,7 +27,7 @@ export default function Login() {
   const [err, setErr] = useState(null);
   useEffect(() => {
     // Already signed in: go straight to the dashboard (not while setting a new password or showing an expired link).
-    if (DEMO || resetting || expired || /type=recovery/.test(window.location.hash)) return;
+    if (DEMO || resetting || expired || sessionEnded || /type=recovery/.test(window.location.hash)) return;
     let on = true;
     import('../lib/auth').then((m) => m.getSessionUser()).then((u) => { if (on && u && !u.demo) window.location.replace('/pathways/app/dashboard'); }).catch(() => {});
     return () => { on = false; };
@@ -47,7 +51,7 @@ export default function Login() {
         if (!pw) { setErr('Enter your password to sign in.'); return; }
         try {
           await signInWithPassword(email, pw);
-          window.location.href = '/pathways/app/dashboard';
+          window.location.href = next || '/pathways/app/dashboard';
           return;
         } catch {
           setErr('Email or password did not match. Try again, or use a sign-in link below.');
@@ -102,6 +106,8 @@ export default function Login() {
                       : 'Sign in with your email and password. First time here, or never set a password? Use the sign-in link option below.'}
             </p>
             {new URLSearchParams(window.location.search).get('signedout') === '1' && <p className="signed-out-notice" role="status">You're signed out.</p>}
+            {new URLSearchParams(window.location.search).get('signedout') === 'all' && <p className="signed-out-notice" role="status">You're signed out on all devices.</p>}
+            {sessionEnded && !sent && <p className="signed-out-notice" role="alert">{SESSION_ENDED_MESSAGE}</p>}
             {expired && !sent && !done && (
               <p role="alert" style={{ background: 'var(--light)', border: '1px solid rgba(27,59,98,.15)', borderRadius: 12, padding: '12px 14px', fontSize: 14, fontWeight: 600, color: 'var(--ink-2)', margin: '-8px 0 20px' }}>That sign-in link has expired or was already used. Each link works once. Enter your email below and we will send a new one, then use the most recent email.</p>
             )}
