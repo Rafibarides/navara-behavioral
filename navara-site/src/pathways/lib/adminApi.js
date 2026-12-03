@@ -1,8 +1,7 @@
 // Single client entry to the admin-actions Edge Function. The browser holds no privilege and no
 // Stripe or service key: it sends the signed-in user's own session token, and the server decides
 // (role, permission, environment, reason, idempotency) for every action.
-import { getClient } from './db';
-import { CFG } from '../config';
+import { consoleFetch, SERVER_UNREACHABLE } from './session';
 
 export const newKey = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
 
@@ -30,16 +29,13 @@ const MESSAGES = {
 };
 export const explain = (code) => (MESSAGES[code] ? `${MESSAGES[code]} [${code}]` : code || 'action failed');
 
+// Goes through consoleFetch: an ended session is refreshed once, otherwise this browser is signed
+// out and sent to sign in with a plain message (never a dead "sign_in_required").
 export async function callAction(body) {
-  const sb = await getClient();
-  const { data: { session } } = await sb.auth.getSession();
-  const res = await fetch(CFG.supabaseUrl + '/functions/v1/admin-actions', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', apikey: CFG.supabaseAnonKey, Authorization: 'Bearer ' + session.access_token },
-    body: JSON.stringify(body),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || data.sent === false) { const e = new Error(explain(data.error) + (data.needs ? ` Needed: ${data.needs}.` : '')); e.code = data.error; e.data = data; throw e; }
+  const r = await consoleFetch('admin-actions', body);
+  const data = r.data || {};
+  if (r.status === 0 || data.error === 'auth_unavailable') { const e = new Error(SERVER_UNREACHABLE); e.code = data.error || 'network_unavailable'; throw e; }
+  if (!r.ok || data.sent === false) { const e = new Error(explain(data.error) + (data.needs ? ` Needed: ${data.needs}.` : '')); e.code = data.error; e.data = data; throw e; }
   return data;
 }
 export const consoleContext = () => callAction({ action: 'console_context' });
