@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useRequireUser } from '../../components/useRequireUser';
 import AppNav from '../../components/AppNav';
 import { getClient } from '../../lib/db';
-import { CFG } from '../../config';
+import { ensureLiveSession, consoleFetch } from '../../lib/session';
 import AdminMemberConsole from '../../components/AdminMemberConsole';
 import AdminOffers from '../../components/AdminOffers';
 import AdminAuditRecent from '../../components/AdminAuditRecent';
@@ -33,8 +33,12 @@ export default function Admin() {
 
   useEffect(() => {
     if (!user || user.role !== 'admin') return;
-    consoleContext().then(setCtx).catch((e) => setErr('Console: ' + e.message));
+    const ended = (e) => e && e.code === 'session_ended'; // already redirecting to sign-in
     (async () => {
+      // Confirm the session is still live on the auth server BEFORE showing member data, so the
+      // page never renders a member list next to a console that will refuse every call.
+      try { if (!(await ensureLiveSession())) return; } catch (e) { return; }
+      consoleContext().then(setCtx).catch((e) => { if (!ended(e)) setErr('Console: ' + e.message); });
       try {
         const sb = await getClient();
         const [o, m, q, c, a, rq] = await Promise.all([
@@ -50,16 +54,10 @@ export default function Admin() {
         // Revenue tiles load separately: if admin-stripe-stats is missing or a Stripe permission is
         // absent, only these tiles say so - the rest of the page still works.
         try {
-          const { data: { session } } = await sb.auth.getSession();
-          const res = await fetch(CFG.supabaseUrl + '/functions/v1/admin-stripe-stats', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', apikey: CFG.supabaseAnonKey, Authorization: 'Bearer ' + session.access_token },
-            body: '{}',
-          });
-          const sd = await res.json().catch(() => ({ error: 'stats_unavailable_' + res.status }));
-          if (!res.ok || sd.error) setStripeErr(sd.error || 'stats_unavailable_' + res.status); else setStripe(sd);
-        } catch (e) { setStripeErr('stats_unavailable'); }
-      } catch (e) { setErr(String(e.message || e)); }
+          const r = await consoleFetch('admin-stripe-stats', {});
+          if (r.ok) setStripe(r.data); else setStripeErr(r.status === 0 || r.data?.error === 'auth_unavailable' ? 'server unreachable, try again' : (r.data?.error || 'stats_unavailable_' + r.status));
+        } catch (e) { if (!ended(e)) setStripeErr('stats_unavailable'); else return; }
+      } catch (e) { if (!ended(e)) setErr(String(e.message || e)); }
     })();
   }, [user]);
 
