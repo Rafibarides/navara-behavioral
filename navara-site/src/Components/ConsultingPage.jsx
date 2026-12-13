@@ -254,7 +254,7 @@ const ConsultingPage = ({ isDarkMode = false }) => {
               margin: 0,
             }}>
               Behavioral Consulting at Navara is a single, focused session with David Nisan Fetman,
-              M.A., BCBA — designed for those who value precision, discretion, and time.
+              M.A., MSCP, BCBA — designed for those who value precision, discretion, and time.
             </p>
           </motion.div>
 

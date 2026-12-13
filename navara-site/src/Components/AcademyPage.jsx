@@ -256,7 +256,7 @@ export default function AcademyPage({ isDarkMode = false }) {
             attempt to fix it. 💙
           </p>
           <p className="academy-sign">
-            David Nisan Fetman, M.A., BCBA
+            David Nisan Fetman, M.A., MSCP, BCBA
             <br />
             Founder &amp; Director, Navara Behavioral Group
           </p>
