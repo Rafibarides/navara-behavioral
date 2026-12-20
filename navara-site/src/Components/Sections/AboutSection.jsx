@@ -106,7 +106,7 @@ const AboutSection = ({ isDarkMode = false }) => {
             <p className="about-kicker">The founder</p>
             <h2>Built from experience. Guided by connection.</h2>
             <p>David Nisan Fetman, M.A., MSCP, BCBA, known as Nisan, founded Navara after nearly a decade in behavioral healthcare. A Board Certified Behavior Analyst, clinical leader, and psychology doctoral candidate, he brings together behavioral science, clinical psychology, and a practical understanding of family life.</p>
-            <p>He is pursuing a doctorate in psychology and a second master's degree in clinical psychopharmacology, while working toward the BCBA-D designation. That depth of training supports a simple conviction: connection comes before compliance.</p>
+            <p>He holds a second master's degree in clinical psychopharmacology (MSCP). He is pursuing a doctorate in psychology and working toward the BCBA-D designation. That depth of training supports a simple conviction: connection comes before compliance.</p>
             <p><a href="https://nisanfetman.com/" style={{ color: 'var(--about-ink)', textDecoration: 'underline', textDecorationThickness: '1.5px', textUnderlineOffset: '4px' }}>Learn more about Nisan ↗</a></p>
           </div>
         </div>
