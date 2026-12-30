@@ -5,6 +5,8 @@ import { getColors, getTextSizes } from '../utils/colorsAndText';
 import NavBarMenu from './NavBarMenu';
 import FooterSection from './Sections/FooterSection';
 import ContactSection from './Sections/ContactSection';
+import ConsultIntakeForm from './ConsultIntakeForm';
+import { CONSULT_BOOKING_URL } from '../utils/consultAgreement';
 
 const ConsultingPage = ({ isDarkMode = false }) => {
 
@@ -33,7 +35,7 @@ const ConsultingPage = ({ isDarkMode = false }) => {
 
   // Scroll to top on component mount
   useEffect(() => {
-    window.scrollTo(0, 0);
+    if (!window.location.hash) window.scrollTo(0, 0);
   }, []);
 
   const containerVariants = {
@@ -320,7 +322,7 @@ const ConsultingPage = ({ isDarkMode = false }) => {
               }}>
                 {[
                   "A focused 45-minute session to discuss your child's behavior, your concerns, and a clear path forward",
-                  'No intake process, no waitlist, no commitment beyond the session itself',
+                  'One short form, no waitlist, no commitment beyond the session itself',
                   'Ideal as a standalone consult or as a first step before enrolling in the Navara Behavior Method™ or Navara Direct ABA™',
                 ].map((item, idx) => (
                   <li
@@ -427,6 +429,11 @@ const ConsultingPage = ({ isDarkMode = false }) => {
               }}>
                 Sessions are confidential, focused, and built around your specific clinical question.
               </p>
+              <p style={{ fontSize: textSizes.sm.fontSize, fontFamily: textSizes.sm.fontFamily, margin: '12px 0 0 0' }}>
+                <a href={CONSULT_BOOKING_URL} target="_blank" rel="noopener noreferrer" style={{ color: colors.primary, fontWeight: '600' }}>
+                  Professionals: book a session here
+                </a>
+              </p>
             </div>
           </motion.div>
 
@@ -478,9 +485,11 @@ const ConsultingPage = ({ isDarkMode = false }) => {
               Limited availability. Serious inquiries only.
             </p>
             <a
-              href="https://calendly.com/nisan-navarabehavioralgroup/behavioral-consultation"
-              target="_blank"
-              rel="noopener noreferrer"
+              href="#start"
+              onClick={(e) => {
+                e.preventDefault();
+                document.getElementById('start')?.scrollIntoView({ behavior: 'smooth' });
+              }}
               style={{
                 ...buttonStyle,
                 background: `linear-gradient(135deg, ${colors.primary}, ${colors.secondary})`,
@@ -502,6 +511,11 @@ const ConsultingPage = ({ isDarkMode = false }) => {
           </motion.div>
         </div>
       </motion.section>
+
+      {/* Short form first; the booking and payment link appears once it is received */}
+      <section id="start" style={{ backgroundColor: colors.background, padding: isMobile ? '24px 16px 48px' : '24px 40px 72px', scrollMarginTop: '80px' }}>
+        <ConsultIntakeForm isDarkMode={isDarkMode} />
+      </section>
 
       {/* Cross-links to other services */}
       <motion.section

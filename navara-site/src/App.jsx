@@ -44,6 +44,12 @@ function PathwaysGate({ children }) {
   return children;
 }
 
+// The consulting page has its own form and booking step, so the free-call button would cover it.
+function ConsultFormGate({ children }) {
+  const { pathname } = useLocation();
+  return pathname.replace(/\/$/, '') === '/services/consulting' ? null : children;
+}
+
 function App() {
   // Initialize dark mode from localStorage or default to false
   const [isDarkMode, setIsDarkMode] = useState(() => {
@@ -76,7 +82,7 @@ function App() {
         <DarkToggleGate isDarkMode={isDarkMode} toggleDarkMode={toggleDarkMode} />
         
         {/* Global Sticky Consult Button - shown on all pages */}
-        <PathwaysGate><StickyConsultButton isDarkMode={isDarkMode} /></PathwaysGate>
+        <PathwaysGate><ConsultFormGate><StickyConsultButton isDarkMode={isDarkMode} /></ConsultFormGate></PathwaysGate>
         
         <Routes>
           <Route path="/" element={<MainPage isDarkMode={isDarkMode} toggleDarkMode={toggleDarkMode} />} />

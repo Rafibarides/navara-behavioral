@@ -1,0 +1,38 @@
+.consult-form { max-width: 640px; margin: 0 auto; font-family: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: var(--cf-text); text-align: left; }
+.consult-form__card { background: var(--cf-surface); border: 1px solid var(--cf-border); border-radius: 20px; padding: 36px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08); }
+.consult-form h2 { margin: 0 0 8px; color: var(--cf-primary); font-size: 30px; line-height: 1.2; font-weight: 700; }
+.consult-form p { margin: 0; line-height: 1.6; font-size: 16px; }
+.consult-form__lead { margin-bottom: 28px !important; }
+.consult-form fieldset { border: 0; padding: 0; margin: 0 0 28px; min-width: 0; }
+.consult-form legend { padding: 0; margin-bottom: 14px; font-size: 18px; font-weight: 700; color: var(--cf-primary); }
+.consult-form__row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+.consult-form__field { display: block; }
+.consult-form__field > span { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 600; }
+.consult-form input:not([type='checkbox']), .consult-form select, .consult-form textarea { width: 100%; box-sizing: border-box; min-height: 48px; padding: 12px 14px; border: 1px solid var(--cf-line); border-radius: 10px; background: var(--cf-surface); color: var(--cf-text); font: inherit; font-size: 16px; }
+.consult-form textarea { min-height: 120px; resize: vertical; line-height: 1.5; }
+.consult-form input:focus-visible, .consult-form select:focus-visible, .consult-form textarea:focus-visible, .consult-form button:focus-visible, .consult-form a:focus-visible, .consult-form summary:focus-visible { outline: 3px solid var(--cf-focus); outline-offset: 2px; }
+.consult-form__short { margin: 0 0 14px; padding-left: 20px; line-height: 1.6; font-size: 15px; }
+.consult-form__short li { margin-bottom: 4px; }
+.consult-form details { border: 1px solid var(--cf-line); border-radius: 10px; margin-bottom: 18px; }
+.consult-form summary { padding: 13px 14px; cursor: pointer; font-size: 15px; font-weight: 600; color: var(--cf-primary); }
+.consult-form__terms { max-height: 340px; overflow-y: auto; padding: 0 16px 16px; border-top: 1px solid var(--cf-border); font-size: 14px; line-height: 1.6; }
+.consult-form__terms h3 { margin: 18px 0 6px; font-size: 15px; color: var(--cf-primary); }
+.consult-form__terms p { font-size: 14px; }
+.consult-form__terms ul { margin: 6px 0 0; padding-left: 18px; }
+.consult-form__terms li { margin-bottom: 6px; }
+.consult-form__agree { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 18px; font-size: 15px; line-height: 1.55; cursor: pointer; }
+.consult-form__agree input { width: 22px; height: 22px; flex: 0 0 22px; margin: 1px 0 0; accent-color: #1B3B62; }
+.consult-form__hint { margin-top: 6px !important; font-size: 13px !important; color: var(--cf-muted); }
+.consult-form__button { display: flex; align-items: center; justify-content: center; width: 100%; box-sizing: border-box; min-height: 54px; padding: 14px 24px; border: 0; border-radius: 12px; background: #1B3B62; color: #fff; font: inherit; font-size: 17px; font-weight: 700; text-align: center; text-decoration: none; cursor: pointer; }
+.consult-form__button:hover { background: #1A2A40; }
+.consult-form__button:disabled { opacity: 0.65; cursor: default; }
+.consult-form__note { border-radius: 10px; padding: 12px 14px; margin-bottom: 18px !important; font-size: 15px !important; background: var(--cf-note); }
+.consult-form__error { border: 1px solid #b3261e; background: transparent; }
+.consult-form__after { margin-top: 14px !important; font-size: 14px !important; color: var(--cf-muted); text-align: center; }
+.consult-form a:not(.consult-form__button) { color: var(--cf-primary); font-weight: 600; }
+.consult-form__trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+@media (max-width: 600px) {
+  .consult-form__card { padding: 24px 18px; }
+  .consult-form h2 { font-size: 25px; }
+  .consult-form__row { grid-template-columns: 1fr; }
+}
