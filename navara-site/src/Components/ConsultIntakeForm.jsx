@@ -94,13 +94,13 @@ const ConsultIntakeForm = ({ isDarkMode = false, open = true, onOpen, onClose })
     // If the PDF can't be made on this device, the form still goes through with the typed signature.
     let pdf = null;
     const fileName = pdfFileName({ parentName: field.parentName, signedDay: today() });
-    try { pdf = await signedFormPdf(field, signedAt); } catch (error) { console.error('Signed PDF not created:', error); }
+    formId.current ||= newId(); // the same id on a second try, so one form is never saved twice
+    try { pdf = await signedFormPdf(field, signedAt, formId.current); } catch (error) { console.error('Signed PDF not created:', error); }
 
     const bookingUrl = bookingLink(field);
 
     try {
       try {
-        formId.current ||= newId(); // the same id on a second try, so one form is never saved twice
         const saved = await saveToCrm({
           id: formId.current, parentName: field.parentName, phone: field.phone, email: field.email, state: field.state, childName: field.childName, childDob: field.childDob, concern: field.concern,
           statement: SIGNED_STATEMENT, signature: field.signature, signedAt, version: AGREEMENT_VERSION, booking: bookingUrl, pdf: pdf ? await base64(pdf) : '',
