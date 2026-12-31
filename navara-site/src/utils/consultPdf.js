@@ -1,4 +1,4 @@
-import { AGREEMENT, AGREEMENT_VERSION, SIGNED_STATEMENT } from './consultAgreement';
+import { AGREEMENT, AGREEMENT_VERSION, E_SIGN_CERTIFICATE, SIGNED_STATEMENT } from './consultAgreement';
 
 // Builds the signed consultation record as a PDF in the parent's browser.
 // pdf-lib is loaded only when a form is sent, so ordinary visitors never download it.
@@ -15,11 +15,12 @@ const longDate = (iso) => {
 export const pdfFileName = ({ parentName, signedDay }) =>
   `Navara consultation ${signedDay} ${parentName.normalize('NFKD').replace(/[^\p{L}\p{N} -]/gu, '').trim() || 'signed form'}.pdf`;
 
-export const signedFormPdf = async (field, signedAt) => {
+export const signedFormPdf = async (field, signedAt, recordId) => {
   const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');
   const pdf = await PDFDocument.create();
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const script = await pdf.embedFont(StandardFonts.TimesRomanItalic);
   const navy = rgb(0.106, 0.231, 0.384);
   const ink = rgb(0.13, 0.13, 0.13);
   const gray = rgb(0.4, 0.4, 0.4);
@@ -87,13 +88,7 @@ export const signedFormPdf = async (field, signedAt) => {
   heading('What they need help with');
   write([{ text: field.concern }], { after: 8 });
 
-  heading('Consent and signature');
-  write([{ text: SIGNED_STATEMENT }], { after: 8 });
-  row('Agreed', 'Yes, box checked');
-  row('Signed by typing', field.signature);
-  row('Date and time', signedAt);
-  row('Agreement version', AGREEMENT_VERSION);
-  write([{ text: 'The full agreement and notices they signed follow.' }], { size: 9.5, color: gray });
+  write([{ text: 'The agreement and notices follow. The signature is on the last page.' }], { size: 9.5, color: gray });
 
   newPage();
   write([{ text: 'Consultation agreement and notices', font: bold }], { size: 15, color: navy, after: 2 });
@@ -102,6 +97,23 @@ export const signedFormPdf = async (field, signedAt) => {
     if (intro) write([{ text: intro }], { size: 10 });
     for (const [label, text] of items) write([{ text: `${label}: `, font: bold }, { text }], { size: 10, after: 4 });
   }
+
+  // The signature comes last, after everything it covers, and stays together on one page.
+  if (y < MARGIN + 330) newPage(); else y -= 10;
+  heading('Consent and signature');
+  write([{ text: SIGNED_STATEMENT }], { after: 10 });
+  row('Agreed', 'Yes, box checked');
+  row('Signed for', `${field.childName}, born ${longDate(field.childDob)}`);
+  row('Date and time', signedAt);
+  row('Agreement version', AGREEMENT_VERSION);
+  if (recordId) row('Record ID', recordId);
+  y -= 26;
+  write([{ text: field.signature, font: script }], { size: 20, color: navy, after: 0 });
+  page.drawLine({ start: { x: MARGIN, y: y - 2 }, end: { x: MARGIN + 290, y: y - 2 }, thickness: 0.8, color: gray });
+  y -= 8;
+  write([{ text: `Signed electronically by ${field.signature}, parent or guardian` }], { size: 9.5, color: gray, after: 14 });
+  write([{ text: 'Electronic signature certificate', font: bold }], { size: 11, color: navy, after: 3 });
+  write([{ text: E_SIGN_CERTIFICATE }], { size: 9.5, after: 10 });
   if (replaced) write([{ text: 'Some characters could not be printed here and show as "?". Navara’s record has the original text.' }], { size: 9, color: gray });
 
   const pages = pdf.getPages();
