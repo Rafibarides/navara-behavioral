@@ -1,6 +1,6 @@
 // Wording of the one-time consultation agreement. Change the version date whenever the wording changes:
 // it is sent with every signed form, so each record shows exactly what the parent agreed to.
-export const AGREEMENT_VERSION = 'December 30, 2026, second version';
+export const AGREEMENT_VERSION = 'December 30, 2026, third version';
 export const CONSULT_BOOKING_URL = 'https://calendly.com/nisan-navarabehavioralgroup/behavioral-consultation';
 
 // States where the consultation can be offered. Keep in step with active licenses.
@@ -59,7 +59,7 @@ export const AGREEMENT = [
     title: 'Privacy notice',
     intro: 'What you tell me stays private. This notice explains how your information may be used and shared, and how you can see it.',
     items: [
-      ['What I keep', 'This form, my notes from our call, and your booking and payment records. I keep them for seven years, or until your child turns 25, whichever is later.'],
+      ['What I keep', 'This form, the internet (IP) address it was sent from, my notes from our call, and your booking and payment records. The IP address helps show that the form came from you. I keep all of this for seven years, or until your child turns 25, whichever is later.'],
       ['How I use it', 'For our consultation, for payment, and to run the practice.'],
       ['When I may share it without asking you', 'If I suspect a child is being abused or neglected, which I must report. If someone is in serious and immediate danger. If a court, my licensing board or another law requires it. The companies that run my website form, booking, payment, email and records also handle some of it for me.'],
       ['When I need your written permission', 'To share with a school, doctor, relative or anyone else, or to use your story. You can take it back in writing anytime. I never sell your information.'],
