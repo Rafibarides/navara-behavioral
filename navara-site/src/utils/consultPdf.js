@@ -29,7 +29,7 @@ export const signedFormPdf = async (field, signedAt) => {
   pdf.setAuthor('Navara Behavioral Group');
   pdf.setSubject(`Agreement version ${AGREEMENT_VERSION}`);
 
-  // The built-in PDF font covers Western letters only. Anything else is marked, and the email keeps the original.
+  // The built-in PDF font covers Western letters only. Anything else is marked, and the form itself keeps the original.
   const known = new Set(regular.getCharacterSet());
   let replaced = false;
   const clean = (text) => [...String(text).normalize('NFC').replace(/\r\n?/g, '\n').replace(/\t/g, ' ').replace(/\u202f|\u00a0/g, ' ')]
@@ -102,7 +102,7 @@ export const signedFormPdf = async (field, signedAt) => {
     if (intro) write([{ text: intro }], { size: 10 });
     for (const [label, text] of items) write([{ text: `${label}: `, font: bold }, { text }], { size: 10, after: 4 });
   }
-  if (replaced) write([{ text: 'Some characters could not be printed here and show as "?". The form email has the original text.' }], { size: 9, color: gray });
+  if (replaced) write([{ text: 'Some characters could not be printed here and show as "?". Navara’s record has the original text.' }], { size: 9, color: gray });
 
   const pages = pdf.getPages();
   pages.forEach((p, i) => p.drawText(clean(`Navara Behavioral Group  |  ${field.parentName}  |  Page ${i + 1} of ${pages.length}`).slice(0, 110), { x: MARGIN, y: 34, size: 8, font: regular, color: gray }));
