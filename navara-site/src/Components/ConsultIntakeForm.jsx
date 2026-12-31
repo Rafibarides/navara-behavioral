@@ -1,25 +1,53 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { getColors } from '../utils/colorsAndText';
 import {
-  AGREEMENT, AGREEMENT_VERSION, CONSULT_BOOKING_URL, CONSULT_STATES, SIGNED_STATEMENT, agreementAsText, signedCopyHtml,
+  AGREEMENT, AGREEMENT_VERSION, CONSULT_BOOKING_URL, CONSULT_STATES, SIGNED_STATEMENT, agreementAsText,
 } from '../utils/consultAgreement';
+import { pdfFileName, signedFormPdf } from '../utils/consultPdf';
 import './ConsultIntakeForm.css';
 
 const FORM_ENDPOINT = 'https://formspree.io/f/mblyywzv';
 const ELSEWHERE = 'Somewhere else';
+
+const SAVED_BOOKING = 'navaraConsultBooking';
+
+// Name, email and phone carry over to the booking page so the parent doesn't type them twice.
+const bookingLink = ({ parentName, email, phone }) => {
+  const booking = new URL(CONSULT_BOOKING_URL);
+  booking.searchParams.set('name', parentName);
+  booking.searchParams.set('email', email);
+  const digits = phone.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
+  if (digits.length === 10) booking.searchParams.set('location', `+1${digits}`);
+  return booking.toString();
+};
 
 const today = () => {
   const d = new Date();
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 };
 
-// Short form first, booking second: the booking link appears only after the form has been received.
-const ConsultIntakeForm = ({ isDarkMode = false }) => {
+const send = (record) => fetch(FORM_ENDPOINT, { method: 'POST', body: record, headers: { Accept: 'application/json' } });
+
+// Hidden until the visitor asks for it. Short form first, booking second: the booking link appears only after the form is received.
+const ConsultIntakeForm = ({ isDarkMode = false, open = true, onOpen, onClose }) => {
   const colors = getColors(isDarkMode);
   const [state, setState] = useState('');
   const [status, setStatus] = useState('idle'); // idle | sending | error | done
   const [receipt, setReceipt] = useState(null);
   const doneRef = useRef(null);
+
+  // Refreshing the page keeps the booking link. Only the first name and that link are kept, until the tab closes.
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(SAVED_BOOKING));
+      if (saved?.bookingUrl?.startsWith(CONSULT_BOOKING_URL)) { setReceipt(saved); setStatus('done'); onOpen?.(); }
+    } catch { /* storage unavailable: the form simply starts fresh */ }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const startOver = () => {
+    try { sessionStorage.removeItem(SAVED_BOOKING); } catch { /* nothing saved */ }
+    setReceipt(null); setState(''); setStatus('idle');
+  };
 
   useEffect(() => {
     if (status !== 'done' || !doneRef.current) return;
@@ -34,6 +62,14 @@ const ConsultIntakeForm = ({ isDarkMode = false }) => {
     if (status === 'sending' || state === ELSEWHERE) return;
     const field = Object.fromEntries([...new FormData(event.currentTarget)].map(([k, v]) => [k, String(v).trim()]));
     const signedAt = new Date().toLocaleString('en-US', { dateStyle: 'long', timeStyle: 'long' });
+    setStatus('sending');
+
+    // If the PDF can't be made on this device, the form still goes through and the email holds the full record.
+    let pdf = null;
+    const fileName = pdfFileName({ parentName: field.parentName, signedDay: today() });
+    try { pdf = await signedFormPdf(field, signedAt); } catch (error) { console.error('Signed PDF not created:', error); }
+
+    const bookingUrl = bookingLink(field);
 
     const record = new FormData();
     record.append('_subject', `Consultation form: ${field.parentName}`);
@@ -45,21 +81,25 @@ const ConsultIntakeForm = ({ isDarkMode = false }) => {
     record.append('Child', field.childName);
     record.append("Child's date of birth", field.childDob);
     record.append('State during the call', field.state);
+    record.append("Their booking link (send this if they haven't booked)", bookingUrl);
     record.append('Signed statement', SIGNED_STATEMENT);
     record.append('Signature (typed)', field.signature);
     record.append('Signed on', signedAt);
     record.append('Agreement version', AGREEMENT_VERSION);
     record.append('Agreement text', agreementAsText());
 
-    setStatus('sending');
     try {
-      const response = await fetch(FORM_ENDPOINT, { method: 'POST', body: record, headers: { Accept: 'application/json' } });
+      if (pdf) record.append('Signed form (PDF)', pdf, fileName);
+      let response = await send(record);
+      // A refused file must never cost Navara the form: send it again without the attachment.
+      if (pdf && response.status >= 400 && response.status < 500 && response.status !== 429) {
+        record.delete('Signed form (PDF)');
+        response = await send(record);
+      }
       if (!response.ok) throw new Error(`Form not received (${response.status})`);
-      const copy = new Blob([signedCopyHtml({ ...field, signedAt })], { type: 'text/html;charset=utf-8' });
-      const booking = new URL(CONSULT_BOOKING_URL);
-      booking.searchParams.set('name', field.parentName);
-      booking.searchParams.set('email', field.email);
-      setReceipt({ firstName: field.parentName.split(/\s+/)[0], bookingUrl: booking.toString(), copyUrl: URL.createObjectURL(copy) });
+      const saved = { firstName: field.parentName.split(/\s+/)[0], bookingUrl };
+      try { sessionStorage.setItem(SAVED_BOOKING, JSON.stringify(saved)); } catch { /* the link still shows below */ }
+      setReceipt({ ...saved, ...(pdf && { copyUrl: URL.createObjectURL(pdf), fileName }) });
       setStatus('done');
     } catch (error) {
       console.error('Consultation form error:', error);
@@ -76,21 +116,23 @@ const ConsultIntakeForm = ({ isDarkMode = false }) => {
 
   if (status === 'done') {
     return (
-      <div className="consult-form" style={theme}>
+      <div className="consult-form" style={theme} hidden={!open}>
         <div className="consult-form__card" ref={doneRef} tabIndex={-1} role="status" style={{ outline: 'none' }}>
           <h2>Thank you, {receipt.firstName}. I have your form.</h2>
           <p className="consult-form__lead">Last step: pick a time that works for you and pay the $150. Your spot is held once you've booked.</p>
           <a className="consult-form__button" href={receipt.bookingUrl} target="_blank" rel="noopener noreferrer">Pick a time and pay</a>
-          <p className="consult-form__after"><a href={receipt.copyUrl} target="_blank" rel="noopener">Save or print a copy of what you signed</a></p>
+          {receipt.copyUrl && <p className="consult-form__after"><a href={receipt.copyUrl} download={receipt.fileName}>Download your signed copy (PDF)</a></p>}
+          <p className="consult-form__after"><button type="button" className="consult-form__link" onClick={startOver}>Fill out another form</button></p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="consult-form" style={theme}>
+    <div className="consult-form" style={theme} hidden={!open}>
       <form className="consult-form__card" onSubmit={handleSubmit}>
-        <h2>Start here</h2>
+        {onClose && <button type="button" className="consult-form__close" onClick={onClose} aria-label="Close the form">&times;</button>}
+        <h2>Request a consultation</h2>
         <p className="consult-form__lead">Fill this out, then pick your time and pay. It takes about two minutes.</p>
 
         <fieldset>

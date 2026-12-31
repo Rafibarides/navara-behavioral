@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { getColors, getTextSizes } from '../utils/colorsAndText';
 import NavBarMenu from './NavBarMenu';
 import FooterSection from './Sections/FooterSection';
@@ -20,6 +20,21 @@ const ConsultingPage = ({ isDarkMode = false }) => {
   const [isMobile, setIsMobile] = useState(() => window.matchMedia('(max-width: 768px)').matches);
   const [isTablet, setIsTablet] = useState(() => window.matchMedia('(min-width: 769px) and (max-width: 1024px)').matches);
   const navigate = useNavigate();
+
+  // The form stays closed while people browse. The button opens it, and so does the private link ending in #start.
+  const { hash } = useLocation();
+  const [formOpen, setFormOpen] = useState(false);
+  useEffect(() => { if (hash === '#start') setFormOpen(true); }, [hash]);
+  const openForm = (event) => {
+    event.preventDefault();
+    setFormOpen(true);
+    setTimeout(() => {
+      const form = document.getElementById('start');
+      form?.scrollIntoView({ behavior: 'smooth' });
+      // On a phone this would pop the keyboard up over the form.
+      if (window.matchMedia('(pointer: fine)').matches) form?.querySelector('textarea')?.focus({ preventScroll: true });
+    }, 60);
+  };
 
   // Check screen sizes on mount and resize
   useEffect(() => {
@@ -486,10 +501,8 @@ const ConsultingPage = ({ isDarkMode = false }) => {
             </p>
             <a
               href="#start"
-              onClick={(e) => {
-                e.preventDefault();
-                document.getElementById('start')?.scrollIntoView({ behavior: 'smooth' });
-              }}
+              onClick={openForm}
+              aria-expanded={formOpen}
               style={{
                 ...buttonStyle,
                 background: `linear-gradient(135deg, ${colors.primary}, ${colors.secondary})`,
@@ -506,15 +519,15 @@ const ConsultingPage = ({ isDarkMode = false }) => {
               }}
             >
               <i className="fas fa-comments" style={{ marginRight: '8px' }} />
-              Request a Consulting Session
+              Request a Consultation
             </a>
           </motion.div>
         </div>
       </motion.section>
 
       {/* Short form first; the booking and payment link appears once it is received */}
-      <section id="start" style={{ backgroundColor: colors.background, padding: isMobile ? '24px 16px 48px' : '24px 40px 72px', scrollMarginTop: '80px' }}>
-        <ConsultIntakeForm isDarkMode={isDarkMode} />
+      <section id="start" style={{ backgroundColor: colors.background, padding: !formOpen ? 0 : isMobile ? '24px 16px 48px' : '24px 40px 72px', scrollMarginTop: '80px' }}>
+        <ConsultIntakeForm isDarkMode={isDarkMode} open={formOpen} onOpen={() => setFormOpen(true)} onClose={() => setFormOpen(false)} />
       </section>
 
       {/* Cross-links to other services */}

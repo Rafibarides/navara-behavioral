@@ -31,6 +31,13 @@
 .consult-form__after { margin-top: 14px !important; font-size: 14px !important; color: var(--cf-muted); text-align: center; }
 .consult-form a:not(.consult-form__button) { color: var(--cf-primary); font-weight: 600; }
 .consult-form__trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.consult-form__card { position: relative; }
+.consult-form__close { position: absolute; top: 14px; right: 14px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: var(--cf-muted); font: inherit; font-size: 28px; line-height: 1; cursor: pointer; }
+.consult-form__close + h2 { padding-right: 40px; }
+.consult-form__close:hover { background: var(--cf-note); }
+.consult-form__link { border: 0; padding: 6px; background: none; color: var(--cf-primary); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+/* While the form is open, the floating menu scrolls away with the page instead of covering the form. */
+body:has(.consult-form:not([hidden])) .nvm-desktop-root { position: absolute !important; }
 @media (max-width: 600px) {
   .consult-form__card { padding: 24px 18px; }
   .consult-form h2 { font-size: 25px; }
