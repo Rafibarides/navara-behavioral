@@ -6,7 +6,12 @@ import {
 import { pdfFileName, signedFormPdf } from '../utils/consultPdf';
 import './ConsultIntakeForm.css';
 
-const FORM_ENDPOINT = 'https://formspree.io/f/mblyywzv';
+// Forms and signed PDFs go to Navara's own CRM. This key is public by design: with it, the site can add a form and read nothing.
+const CRM_URL = 'https://ubzyylqafgyefoplsmzk.supabase.co/rest/v1/rpc/send_consult';
+const CRM_KEY = 'sb_publishable_nS65sLgWH3a1NFD5KWdU_A_-ulNEgnR';
+const CRM_PAGE = 'https://mynavara.pages.dev/#consults';
+// Email only: a short alert, or the whole form if the CRM can't be reached.
+const EMAIL_ENDPOINT = 'https://formspree.io/f/mblyywzv';
 const ELSEWHERE = 'Somewhere else';
 
 const SAVED_BOOKING = 'navaraConsultBooking';
@@ -26,7 +31,27 @@ const today = () => {
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 };
 
-const send = (record) => fetch(FORM_ENDPOINT, { method: 'POST', body: record, headers: { Accept: 'application/json' } });
+const newId = () => {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+  return [...b].map((x) => x.toString(16).padStart(2, '0')).join('').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
+};
+const base64 = (blob) => new Promise((resolve, reject) => {
+  const reader = new FileReader(); reader.onerror = reject; reader.onload = () => resolve(reader.result.split(',')[1]); reader.readAsDataURL(blob);
+});
+const saveToCrm = async (form) => {
+  const stop = new AbortController(); const timer = setTimeout(() => stop.abort(), 20000);
+  try {
+    const response = await fetch(CRM_URL, { method: 'POST', signal: stop.signal, headers: { apikey: CRM_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ p: form }) });
+    const result = await response.json();
+    if (!response.ok || !result.ok) throw new Error(`CRM did not take the form (${response.status} ${result.error || ''})`);
+    return result;
+  } finally { clearTimeout(timer); }
+};
+const email = (fields, options) => {
+  const record = new FormData(); for (const [name, value] of fields) record.append(name, value);
+  return fetch(EMAIL_ENDPOINT, { method: 'POST', body: record, headers: { Accept: 'application/json' }, ...options });
+};
 
 // Hidden until the visitor asks for it. Short form first, booking second: the booking link appears only after the form is received.
 const ConsultIntakeForm = ({ isDarkMode = false, open = true, onOpen, onClose }) => {
@@ -35,6 +60,7 @@ const ConsultIntakeForm = ({ isDarkMode = false, open = true, onOpen, onClose })
   const [status, setStatus] = useState('idle'); // idle | sending | error | done
   const [receipt, setReceipt] = useState(null);
   const doneRef = useRef(null);
+  const formId = useRef(null);
 
   // Refreshing the page keeps the booking link. Only the first name and that link are kept, until the tab closes.
   useEffect(() => {
@@ -62,41 +88,38 @@ const ConsultIntakeForm = ({ isDarkMode = false, open = true, onOpen, onClose })
     if (status === 'sending' || state === ELSEWHERE) return;
     const field = Object.fromEntries([...new FormData(event.currentTarget)].map(([k, v]) => [k, String(v).trim()]));
     const signedAt = new Date().toLocaleString('en-US', { dateStyle: 'long', timeStyle: 'long' });
+    if (field._gotcha) { setStatus('error'); return; } // only robots fill this in; anyone else sees the phone number
     setStatus('sending');
 
-    // If the PDF can't be made on this device, the form still goes through and the email holds the full record.
+    // If the PDF can't be made on this device, the form still goes through with the typed signature.
     let pdf = null;
     const fileName = pdfFileName({ parentName: field.parentName, signedDay: today() });
     try { pdf = await signedFormPdf(field, signedAt); } catch (error) { console.error('Signed PDF not created:', error); }
 
     const bookingUrl = bookingLink(field);
 
-    const record = new FormData();
-    record.append('_subject', `Consultation form: ${field.parentName}`);
-    record.append('_gotcha', field._gotcha || '');
-    record.append('What they need help with', field.concern);
-    record.append('Parent or guardian', field.parentName);
-    record.append('email', field.email);
-    record.append('Phone', field.phone);
-    record.append('Child', field.childName);
-    record.append("Child's date of birth", field.childDob);
-    record.append('State during the call', field.state);
-    record.append("Their booking link (send this if they haven't booked)", bookingUrl);
-    record.append('Signed statement', SIGNED_STATEMENT);
-    record.append('Signature (typed)', field.signature);
-    record.append('Signed on', signedAt);
-    record.append('Agreement version', AGREEMENT_VERSION);
-    record.append('Agreement text', agreementAsText());
-
     try {
-      if (pdf) record.append('Signed form (PDF)', pdf, fileName);
-      let response = await send(record);
-      // A refused file must never cost Navara the form: send it again without the attachment.
-      if (pdf && response.status >= 400 && response.status < 500 && response.status !== 429) {
-        record.delete('Signed form (PDF)');
-        response = await send(record);
+      try {
+        formId.current ||= newId(); // the same id on a second try, so one form is never saved twice
+        const saved = await saveToCrm({
+          id: formId.current, parentName: field.parentName, phone: field.phone, email: field.email, state: field.state, childName: field.childName, childDob: field.childDob, concern: field.concern,
+          statement: SIGNED_STATEMENT, signature: field.signature, signedAt, version: AGREEMENT_VERSION, booking: bookingUrl, pdf: pdf ? await base64(pdf) : '',
+        });
+        // A short heads-up with nothing about the child in it. The form is already safe, so the parent never waits for this.
+        email([
+          ['_subject', `New consultation: ${field.parentName}`], ['Parent', field.parentName], ['email', field.email], ['Phone', field.phone],
+          ['Read the form and the signed PDF', `${CRM_PAGE}${saved.no ? ` (${saved.no})` : ''}`], ["Their booking link (send this if they haven't booked)", bookingUrl],
+        ], { keepalive: true }).catch((error) => console.error('Alert email not sent:', error));
+      } catch (error) {
+        console.error('Sending by email instead:', error);
+        const response = await email([
+          ['_subject', `Consultation form (not in the CRM): ${field.parentName}`], ['What they need help with', field.concern], ['Parent or guardian', field.parentName], ['email', field.email], ['Phone', field.phone],
+          ['Child', field.childName], ["Child's date of birth", field.childDob], ['State during the call', field.state], ["Their booking link (send this if they haven't booked)", bookingUrl],
+          ['Signed statement', SIGNED_STATEMENT], ['Signature (typed)', field.signature], ['Signed on', signedAt], ['Agreement version', AGREEMENT_VERSION], ['Agreement text', agreementAsText()],
+        ]);
+        if (!response.ok) throw new Error(`Form not received (${response.status})`);
       }
-      if (!response.ok) throw new Error(`Form not received (${response.status})`);
+      formId.current = null;
       const saved = { firstName: field.parentName.split(/\s+/)[0], bookingUrl };
       try { sessionStorage.setItem(SAVED_BOOKING, JSON.stringify(saved)); } catch { /* the link still shows below */ }
       setReceipt({ ...saved, ...(pdf && { copyUrl: URL.createObjectURL(pdf), fileName }) });
