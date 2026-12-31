@@ -1,13 +1,17 @@
 // Wording of the one-time consultation agreement. Change the version date whenever the wording changes:
 // it is sent with every signed form, so each record shows exactly what the parent agreed to.
-export const AGREEMENT_VERSION = 'December 30, 2026';
+export const AGREEMENT_VERSION = 'December 30, 2026, second version';
 export const CONSULT_BOOKING_URL = 'https://calendly.com/nisan-navarabehavioralgroup/behavioral-consultation';
 
 // States where the consultation can be offered. Keep in step with active licenses.
 export const CONSULT_STATES = ['New Jersey', 'New York', 'Missouri', 'Kansas', 'Texas', 'Iowa'];
 
 export const SIGNED_STATEMENT =
-  "I'm this child's parent or legal guardian, and I have the legal right to make decisions for them. I read the consultation agreement, the phone and video notice, and the privacy notice, and I agree to them.";
+  "I'm this child's parent or legal guardian, and I have the legal right to make decisions for them. I read the consultation agreement, the phone and video notice, and the privacy notice, and I agree to them. I also agree to sign electronically, and that my typed name is legally the same as my handwritten signature.";
+
+// Printed under the signature on the PDF. It is only true because the signer agrees to it above.
+export const E_SIGN_CERTIFICATE =
+  'This document was signed electronically. Each signer consented to conduct this transaction electronically and agreed that their electronic signature is the legal equivalent of a handwritten signature under the federal Electronic Signatures in Global and National Commerce Act (E-SIGN, 15 U.S.C. § 7001). This certificate is part of the permanent record.';
 
 export const AGREEMENT = [
   {
@@ -62,6 +66,15 @@ export const AGREEMENT = [
       ['Your rights', "You can get a copy of your record within 30 days of asking in writing. You can ask me to correct it, to limit what I share, or to tell you who I've shared it with."],
       ['What I must do', 'Protect your information, follow this notice, and tell you promptly if it gets out.'],
       ['Questions or complaints', 'Contact me at nisan@navarabehavioralgroup.com or 877-762-8272. You can also complain to the U.S. Department of Health and Human Services. I will never hold it against you.'],
+    ],
+  },
+  {
+    title: 'Signing electronically',
+    items: [
+      ['What it means', 'You agree to do this on screen instead of on paper. Typing your name and sending the form counts the same as signing by hand.'],
+      ['If you want paper', "You don't have to sign this way. Ask me and I'll send you paper to sign instead. You can also ask for a paper copy of what you signed. There's no charge for either."],
+      ['Your copy', 'You can download a PDF of what you signed as soon as you send it. You need a phone or computer that opens PDF files.'],
+      ['If you change your mind', "Tell me anytime and I'll use paper from then on. What you already signed still counts."],
     ],
   },
 ];
