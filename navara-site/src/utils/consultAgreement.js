@@ -70,15 +70,3 @@ export const agreementAsText = () =>
   AGREEMENT.map(({ title, intro, items }) =>
     [title.toUpperCase(), intro, ...items.map(([label, text]) => `- ${label}: ${text}`)].filter(Boolean).join('\n')
   ).join('\n\n');
-
-const escapeHtml = (value) =>
-  String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-
-// A plain page the parent can save or print as their copy.
-export const signedCopyHtml = ({ parentName, childName, signature, signedAt }) => {
-  const e = escapeHtml;
-  const body = AGREEMENT.map(({ title, intro, items }) =>
-    `<h2>${e(title)}</h2>${intro ? `<p>${e(intro)}</p>` : ''}${items.length ? `<ul>${items.map(([l, t]) => `<li><b>${e(l)}:</b> ${e(t)}</li>`).join('')}</ul>` : ''}`
-  ).join('');
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Your Navara consultation agreement</title><style>body{font:16px/1.6 Montserrat,Arial,sans-serif;color:#222;max-width:720px;margin:32px auto;padding:0 20px}h1,h2{color:#1B3B62;line-height:1.25}h2{font-size:19px;margin-top:28px}li{margin-bottom:6px}.sig{border:1px solid #bbb;border-radius:8px;padding:12px 18px;margin-top:28px}</style></head><body><h1>One-time behavioral consultation agreement</h1>${body}<div class="sig"><p>${e(SIGNED_STATEMENT)}</p><p><b>Parent or guardian:</b> ${e(parentName)}<br><b>Child:</b> ${e(childName)}<br><b>Signed by typing:</b> ${e(signature)}<br><b>Date:</b> ${e(signedAt)}<br><b>Agreement version:</b> ${e(AGREEMENT_VERSION)}</p></div></body></html>`;
-};
